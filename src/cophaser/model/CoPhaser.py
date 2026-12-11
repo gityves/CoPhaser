@@ -296,6 +296,7 @@ class CoPhaser(nn.Module):
         library_size_field: str = None,
         phase_prior_field: str = None,
         phase_prior_kappa=2.0,
+        keep_mean_genes: bool = False,
     ):
         """
         Load anndata object and extract the gene expression matrix, library size, for rhythmic genes and variable genes.
@@ -318,7 +319,14 @@ class CoPhaser(nn.Module):
             See add_phase_prior.
         phase_prior_kappa: str or float, optional
             Concentration of that prior: an adata.obs column, or one number for every cell.
+        keep_mean_genes: bool, optional
+            If True, keep the per-gene means the model already has instead of recomputing them from
+            this adata. Use it to load other cells into a trained model for inference only (e.g. the
+            cells left out of a subsampled training set). Default False.
         """
+        previous_mean_genes = getattr(self, "mean_genes", None)
+        if keep_mean_genes and previous_mean_genes is None:
+            raise ValueError("keep_mean_genes=True needs a model that already has gene means (load data first).")
         adata = adata.copy()
         (
             self.library_size,
@@ -328,6 +336,8 @@ class CoPhaser(nn.Module):
         ) = self._get_library_size_rhythmic_var_genes(
             adata, layer_to_use, library_size_field
         )
+        if keep_mean_genes:
+            self.mean_genes = previous_mean_genes
 
         # batch handling
         if batch_name is not None:
@@ -834,20 +844,46 @@ class CoPhaser(nn.Module):
         )  # [n_cells, n_points]
         return variational_posteriors, theta_grid.flatten()
 
-    def get_outputs(self):
+    def get_outputs(self, batch_size: int = None):
+        """
+        Model outputs (generative, inference) for the loaded cells, at the posterior maximum.
+        batch_size: None (default) runs all cells at once; a number runs the forward pass in chunks
+        of that many cells (bounded memory on large datasets) and concatenates the per-cell outputs.
+        """
         if not self.adata_loaded:
             raise RuntimeError(
                 "Cannot get model output: no data has been loaded. Call load_anndata() first."
             )
         self.eval()
+        n = self.variable_genes.shape[0]
         with torch.no_grad():
-            res = self.forward(
-                self.variable_genes,
-                self.rhythmic_genes,
-                self.library_size,
-                use_max_posterior=True,
-            )
-        return res
+            if batch_size is None or batch_size >= n:
+                return self.forward(
+                    self.variable_genes,
+                    self.rhythmic_genes,
+                    self.library_size,
+                    use_max_posterior=True,
+                )
+            parts = [
+                self.forward(
+                    self.variable_genes[i : i + batch_size],
+                    self.rhythmic_genes[i : i + batch_size],
+                    self.library_size[i : i + batch_size],
+                    use_max_posterior=True,
+                )
+                for i in range(0, n, batch_size)
+            ]
+
+        # per-cell outputs are concatenated; the others (e.g. f_g1) are the same in every chunk
+        def merge(dicts):
+            return {
+                k: torch.cat([d[k] for d in dicts])
+                if torch.is_tensor(v) and v.dim() > 0 and v.shape[0] == batch_size
+                else v
+                for k, v in dicts[0].items()
+            }
+
+        return merge([p[0] for p in parts]), merge([p[1] for p in parts])
 
     def save(self, file_path: str):
         """Saves the model state and metadata."""

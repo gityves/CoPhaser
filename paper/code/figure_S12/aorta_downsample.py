@@ -21,61 +21,12 @@ from itertools import product
 DATA_FOLDER = "data/"
 
 adata = anndata.read_h5ad(f"{DATA_FOLDER}/aorta_gt.h5ad")
-amp_phase_circadian = {
-    "Bmal1": (1, 5.5),
-    "Npas2": (0.5, 5.5),
-    "Rorc": (0.5, 5.7),
-    "Nr1d1": (1, 2.0),
-    "Nr1d2": (0.75, 2.09),
-    "Tef": (0.75, 2.35),
-    "Ciart": (1, 2.35),
-    "Dbp": (1, 2.09),
-    "Per3": (1, 2.36),
-    "Cry1": (0.5, 4.71),
-    "Cry2": (0.25, 3),
-    "Per2": (0.6, 3.14),
-    "Per1": (0.5, 3.14),
-    "Hlf": (0.5, 3.14),
-}
+amp_phase_circadian = dict(gene_sets.amp_phase_circadian)
 
 g = utils.get_variable_genes(adata, 2000)
 SMALL_CYCLING_GENE_SET = gene_sets.SMALL_CIRCADIAN_GENE_SET
-genes_tempo = [
-    "Arntl",
-    "Arntl2",
-    "Bhlhe41",
-    "Ciart",
-    "Clock",
-    "Cry1",
-    "Cry2",
-    "Csnk1a1",
-    "Csnk1d",
-    "Csnk1e",
-    "Dbp",
-    "Dec1",
-    "Dec2",
-    "Fbxo21",
-    "Fbxo3",
-    "Gm129",
-    "Hlf",
-    "Nampt",
-    "Nfil3",
-    "Npas2",
-    "Nr1d1",
-    "Nr1d2",
-    "Per1",
-    "Per2",
-    "Per3",
-    "Rora",
-    "Rorc",
-    "Tef",
-]
-
 SMALL_CYCLING_GENE_SET = np.array(
-    list(
-        set(list(gene_sets.SMALL_CIRCADIAN_GENE_SET) + genes_tempo)
-        & set(adata.var_names)
-    )
+    list(set(gene_sets.EXTENDED_CIRCADIAN_GENE_SET) & set(adata.var_names))
 )
 
 results = {

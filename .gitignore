@@ -17,3 +17,6 @@ cophaser_runs/
 automatic_tunning/
 build/
 CLAUDE.md
+tex_files/
+# local tool building the Zenodo deposit
+paper/source_data/build_zenodo_deposit.py

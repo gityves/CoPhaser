@@ -144,6 +144,144 @@ SMALL_CIRCADIAN_GENE_SET = np.array(
 HUMAN_CELL_CYCLE_GENE_SET = np.char.upper(SMALL_CELL_CYCLE_GENE_SET)
 HUMAN_CIRCADIAN_GENE_SET = np.char.upper(SMALL_CIRCADIAN_GENE_SET)
 
+
+# ---- Gene lists used in the paper (Supplementary Data, rhythmic_genes.xlsx) ----
+# Cell cycle: SMALL_CELL_CYCLE_GENE_SET / HUMAN_CELL_CYCLE_GENE_SET above.
+
+# Circadian, core clock genes.
+CORE_CIRCADIAN_GENE_SET = SMALL_CIRCADIAN_GENE_SET
+HUMAN_CORE_CIRCADIAN_GENE_SET = HUMAN_CIRCADIAN_GENE_SET
+
+# Circadian, extended: core clock genes plus the clock-related genes of the Tempo list
+# (Auerbach et al. 2022), used for the mouse aorta (Fig. 5). Arntl is the old symbol of Bmal1.
+EXTENDED_CIRCADIAN_GENE_SET = np.concatenate(
+    [
+        CORE_CIRCADIAN_GENE_SET,
+        [
+            "Arntl2",
+            "Bhlhe41",
+            "Csnk1a1",
+            "Csnk1d",
+            "Csnk1e",
+            "Fbxo21",
+            "Fbxo3",
+            "Hlf",
+            "Nampt",
+            "Nfil3",
+            "Rorc",
+        ],
+    ]
+)
+HUMAN_EXTENDED_CIRCADIAN_GENE_SET = np.char.upper(EXTENDED_CIRCADIAN_GENE_SET)
+
+# Menstrual cycle (human, endometrial stromal cells): genes with a mutual information > 0.1
+# with the menstrual stage (resources/mi_fibroblast.csv; Fig. 6).
+MENSTRUAL_STROMAL_GENE_SET = np.array(
+    [
+        "SFRP4",
+        "KCNIP4",
+        "PLCL1",
+        "PAEP",
+        "PCSK5",
+        "LHFPL3",
+        "ADAM12",
+        "MMP11",
+        "ZBTB16",
+        "ZNF704",
+        "PTCH1",
+        "ROBO2",
+        "CXCL14",
+        "RORA",
+        "FOXO1",
+        "MTUS2",
+        "PWRN1",
+        "CCBE1",
+        "PAMR1",
+        "NPAS3",
+        "TIMP3",
+        "JAZF1",
+        "LSAMP",
+        "DPP6",
+        "GPX3",
+        "GALNT17",
+        "TMEM196",
+        "LAMB1",
+        "PMEPA1",
+        "SDK2",
+        "COL27A1",
+        "TMEM120B",
+        "ARL15",
+        "SEMA5A",
+        "LAMA2",
+        "LTBP1",
+        "RORB",
+        "EVA1C",
+        "GNLY",
+        "ANO4",
+        "MAP3K5",
+        "IGFBP2",
+        "PHF21B",
+        "NLGN1",
+        "ASIC2",
+        "IL15",
+        "MT1G",
+        "SFRP1",
+        "CFD",
+        "GALNT13",
+        "SLIT3",
+        "KCNIP1",
+        "TMEM132C",
+        "PPP2R2C",
+        "MT-ND1",
+        "DIO2",
+        "SERPING1",
+        "ADAMTS19",
+        "AC024230.1",
+        "PIP5K1B",
+        "FN1",
+        "TGM2",
+        "LINC01320",
+        "AC092691.1",
+        "MT-ND2",
+        "LINGO2",
+        "H19",
+        "MT-ND4",
+        "S100A6",
+        "CASC15",
+        "FREM1",
+        "BTBD11",
+        "RAI14",
+        "MT-ND3",
+        "CACNB2",
+        "CACNA1D",
+        "ITGB8",
+        "AFF3",
+        "PTGDS",
+        "SGIP1",
+        "C1orf21",
+        "AC005062.1",
+        "MT-ATP8",
+        "C1R",
+        "MME",
+        "INSR",
+        "KCNIP4-IT1",
+        "SYNPO2",
+        "NNMT",
+        "CPM",
+        "MMP16",
+        "ALDH1A3",
+        "APOE",
+    ]
+)
+
+
+def somite_clock_amp_phase(var_names=None):
+    """Segmentation clock genes (mouse) with their predefined amplitude and phase (rad),
+    used as decoder prior in the paper (Fig. 7): DataFrame indexed by gene, columns amp, phase."""
+    from cophaser.cycle_configs import somite_amp_phase_prior
+
+    return somite_amp_phase_prior(var_names)
+
 human_canonical_histones = [
     "H2AC1",
     "H2AA",

@@ -39,6 +39,7 @@ class Trainer:
         # optional informative prior on the phase, annealed to a flat prior during training
         phase_prior_anneal_epochs=50,
         phase_prior_weight=2.0,
+        phase_prior_free_offset=False,
     ):
         """
         Trainer class to handle training of CoPhaser model. Sorted by expected impact on results with:
@@ -96,6 +97,12 @@ class Trainer:
             Epoch at which the phase prior becomes flat, by default 50.
         phase_prior_weight : float, optional
             How strongly the prior counts in the loss, by default 2.
+        phase_prior_free_offset : bool, optional
+            If True, one learnable angle is added to every prior phase, so only the relative
+            ordering of the priors matters, not their absolute values (e.g. priors known up to a
+            common shift). The fitted shift is kept in `phase_prior_offset` (radians). The phase frame
+            must then be fixed by something else while the prior acts, e.g. a decoder warm start kept
+            frozen until the prior is annealed (unfreeze_epoch_layer). By default False.
         """
 
         self.model = model
@@ -117,6 +124,8 @@ class Trainer:
         self.cycle = cycle
         self.phase_prior_anneal_epochs = phase_prior_anneal_epochs
         self.phase_prior_weight = phase_prior_weight
+        self.phase_prior_free_offset = phase_prior_free_offset
+        self.phase_prior_offset = None
 
     def quality_score(self):
         """
@@ -299,7 +308,11 @@ class Trainer:
         self.model.to(device)
         # with a subsample, the loader is rebuilt every epoch below
         data_loader = None if subsample is not None else self._create_dataloader(batch_size)
-        optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
+        groups = [{"params": list(self.model.parameters())}]
+        if self.phase_prior_free_offset:  # one angle; a larger step so it can cross the circle within the anneal
+            self._prior_offset = torch.nn.Parameter(torch.zeros((), device=device))
+            groups.append({"params": [self._prior_offset], "lr": 10 * lr})
+        optimizer = torch.optim.Adam(groups, lr=lr)
         mine_net, mine_optimizer = self._init_mine_network(device)
 
         n_skipped = 0  # optimizer steps skipped because the loss was not finite
@@ -358,8 +371,8 @@ class Trainer:
                         if inputs["phase_prior"] is None
                         else torch.stack(
                             [
-                                torch.cos(inputs["phase_prior"]),
-                                torch.sin(inputs["phase_prior"]),
+                                torch.cos(inputs["phase_prior"] + self._offset()),
+                                torch.sin(inputs["phase_prior"] + self._offset()),
                             ],
                             dim=-1,
                         )
@@ -413,6 +426,8 @@ class Trainer:
                     f"{self.non_rhythmic_likelihood_weight * factor:.2f}), or let "
                     f"cophaser.auto_hyperparameters set them from the counts."
                 )
+        if self.phase_prior_free_offset:
+            self.phase_prior_offset = float(self._prior_offset.detach().cpu())
         if n_skipped:
             print(
                 f"Warning: {n_skipped} optimizer step(s) were skipped because the loss "
@@ -494,6 +509,10 @@ class Trainer:
                 None if phase_prior_kappa.nelement() == 0 else phase_prior_kappa
             ),
         }
+
+    def _offset(self):
+        """The learnable shift of all prior phases (0 unless phase_prior_free_offset)."""
+        return self._prior_offset if self.phase_prior_free_offset else 0.0
 
     def _has_phase_prior(self):
         return bool(getattr(self.model, "phase_prior_loaded", False))
